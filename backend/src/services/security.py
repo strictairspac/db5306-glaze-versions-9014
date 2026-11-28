@@ -50,3 +50,10 @@ def reviewer(user=Depends(current_user)):
     if user['role'] != Role.REVIEWER:
         raise HTTPException(403, '需要复核员权限')
     return user['sub']
+
+
+def editor(user=Depends(current_user)):
+    """撤档和撤证由经办员或复核员执行。"""
+    if user['role'] not in (Role.OPERATOR, Role.REVIEWER):
+        raise HTTPException(403, '需要经办员或复核员权限')
+    return user['sub']

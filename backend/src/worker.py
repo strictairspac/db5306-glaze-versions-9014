@@ -5,7 +5,7 @@ from time import sleep
 
 from src.config.settings import ARTIFACTS, cache, engine
 from src.services.domain import solve
-from src.services.workflow import claim, finish
+from src.services.workflow import claim, cleanup, finish
 
 HEARTBEAT = Path(ARTIFACTS) / 'worker-heartbeat'
 
@@ -16,13 +16,25 @@ def heartbeat(stop):
         stop.wait(2)
 
 
+def sweep():
+    """续做上次中断的释放清理；每份正文单独提交，重跑安全。"""
+    try:
+        released = cleanup()
+        if released:
+            logging.info('Released %s orphan formula bodies', released)
+    except Exception:
+        logging.exception('Body cleanup failed')
+
+
 def work():
     HEARTBEAT.unlink(missing_ok=True)
+    sweep()
     while True:
         try:
             job = claim()
             HEARTBEAT.touch()
             if not job:
+                sweep()
                 cache.brpop('worker:wake', timeout=1)
                 continue
             run_id, token, payload = job
